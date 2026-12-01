@@ -1,5 +1,11 @@
 # 🇨🇳 Clockwise 中文版
 
+[Releases](https://github.com/Jane84894/clockwise/releases) · [GitHub Actions](https://github.com/Jane84894/clockwise/actions)
+
+This repository follows the DIY ESP32 wall clock maintained by [jnthas/clockwise](https://github.com/jnthas/clockwise). The upstream project provides hardware assembly, clockfaces and its browser installer.
+
+This fork also builds the ESP-IDF target from its pinned submodules. A pushed `v*` tag publishes this fork’s ESP32 firmware bundle and checksums. Follow the matching ESP-IDF flash layout in the bundle when flashing hardware.
+
 > **智能挂钟 DIY 项目 - 支持中文界面**
 
 [![GitHub forks](https://img.shields.io/github/forks/Jane84894/clockwise?style=flat)](https://github.com/Jane84894/clockwise/network)
