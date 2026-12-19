@@ -289,14 +289,14 @@ The Chinese-version firmware adds language switching to the web settings interfa
 
 - **位置**：设置页面顶部导航栏
 - **Location:** Top navigation bar of the settings page
-- **图标**：🌐 地球图标
-- **Icon:** 🌐 Globe
+- **图标**：语言图标与目标语言名称
+- **Icon:** Language icon and target language
 - **支持语言**：中文 / English
 - **Supported languages:** Chinese / English
-- **保存方式**：自动保存到 localStorage
-- **Persistence:** Automatically saved to localStorage
-- **快捷键**：Ctrl+L（开发/调试时使用）
-- **Shortcut:** Ctrl+L (for development/debugging)
+- **保存方式**：浏览器允许时保存到 localStorage
+- **Persistence:** Saved to localStorage when available
+- **快捷键**：Ctrl+L（浏览器可能会拦截，请优先使用语言按钮）
+- **Shortcut:** Ctrl+L (some browsers reserve this shortcut, so use the language button if needed)
 
 ### 语言自动检测 / Automatic Language Detection
 
@@ -349,6 +349,20 @@ Issues and pull requests are welcome!
 3. 提交更改 (`git commit -m 'Add some AmazingFeature'`) / Commit your changes (`git commit -m 'Add some AmazingFeature'`).
 4. 推送到分支 (`git push origin feature/AmazingFeature`) / Push the branch (`git push origin feature/AmazingFeature`).
 5. 开启 Pull Request / Open a pull request.
+
+### 回归测试 / Regression Tests
+
+在仓库根目录运行原生测试和设置页测试。浏览器测试使用 Node.js 20+ 和 Chromium，模拟设备响应，无需连接硬件。
+
+Run the native and settings tests from the repository root. The browser tests use Node.js 20+ and Chromium with simulated device responses.
+
+```bash
+pio test -d firmware -e native
+cd tests
+npm ci
+npx playwright install chromium
+npm test
+```
 
 ### 国际化开发 / Internationalization Development
 

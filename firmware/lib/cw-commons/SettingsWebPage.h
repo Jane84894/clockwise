@@ -25,10 +25,10 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
   </div>
 
   <div class="w3-bar w3-black w3-medium">
-    <div id="fw-version" class="w3-bar-item w3-black w3-hover-red"></div>
-    <div id="ssid" class="w3-bar-item w3-hover-blue w3-right"></div>
+    <div id="fw-version" class="w3-bar-item w3-black w3-hover-red"><i class="fa fa-code-fork"></i></div>
+    <div id="ssid" class="w3-bar-item w3-hover-blue w3-right"><i class="fa fa-wifi"></i></div>
     <div class="w3-bar-item w3-button w3-hover-yellow w3-right" onclick="restartDevice();"><i class='fa fa-power-off'></i> <span id="restart-btn">Restart</span></div>
-    <div id="status" class="w3-bar-item w3-green" style="display:none"><i class='fa fa-floppy-o'></i> <span id="status-text">Saved! Restart your device</span></div>
+    <div id="status" role="status" class="w3-bar-item w3-green" style="display:none"><i class='fa fa-floppy-o'></i> <span id="status-text">Saved! Restart your device</span></div>
     <div class="w3-bar-item w3-button w3-hover-yellow w3-right" onclick="toggleLanguage();">
       <i class='fa fa-language'></i> <span id="lang-btn">中文</span>
     </div>
@@ -63,11 +63,16 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
         title: "Clockwise Settings",
         restart: "Restart",
         saved: "Saved! Restart your device",
+        saveFailed: "Save failed. Check the connection and try again.",
+        restarting: "Restarting…",
+        restartFailed: "Restart request failed.",
+        loadFailed: "Could not load settings. Check the connection and reload.",
+        min: "Min value", max: "Max value",
         
         // Configuration items translation
         displayBright: {
           title: "Display Bright",
-          description: "0 = dark (display off) / 255 = super bright | Value: <strong><output id='rangevalue'>{{value}}</output></strong>",
+          description: "0 = dark (display off) / 255 = super bright | Value: <strong><output id='rangevalue'></output></strong>",
           save: "Save"
         },
         use24hFormat: {
@@ -92,7 +97,7 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
         },
         ntpServer: {
           title: "NTP Server",
-          description: "Configure your prefered NTP Server. You can use one of the <a href='https://www.ntppool.org'>NTP Pool Project</a> pools or a local one.",
+          description: "Configure your preferred NTP Server. You can use one of the <a href='https://www.ntppool.org'>NTP Pool Project</a> pools or a local one.",
           save: "Save"
         },
         autoBright: {
@@ -133,7 +138,7 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
           save: "Save"
         },
         i2cSpeed: {
-          title: "I2C Speed",
+          title: "I2S Speed",
           description: "I2S clock speed selector (default: HZ_8M).",
           save: "Save"
         },
@@ -150,11 +155,16 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
         title: "Clockwise 设置",
         restart: "重启",
         saved: "已保存！请重启设备",
+        saveFailed: "保存失败，请检查连接后重试。",
+        restarting: "正在重启…",
+        restartFailed: "重启请求失败。",
+        loadFailed: "无法加载设置，请检查连接并刷新页面。",
+        min: "最小值", max: "最大值",
         
         // Configuration items translation
         displayBright: {
           title: "显示亮度",
-          description: "0 = 最暗（关闭显示）/ 255 = 最亮 | 当前值: <strong><output id='rangevalue'>{{value}}</output></strong>",
+          description: "0 = 最暗（关闭显示）/ 255 = 最亮 | 当前值: <strong><output id='rangevalue'></output></strong>",
           save: "保存"
         },
         use24hFormat: {
@@ -220,7 +230,7 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
           save: "保存"
         },
         i2cSpeed: {
-          title: "I2C 速度",
+          title: "I2S 时钟频率",
           description: "I2S时钟速度选择器（默认：HZ_8M）。",
           save: "保存"
         },
@@ -233,20 +243,18 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
       }
     };
 
-    // Language management
-    let currentLang = localStorage.getItem('lang') || getInitialLanguage();
+    let currentLang = getInitialLanguage();
+    let statusKey = 'saved';
+    let statusTimer;
 
-    // Get initial language - auto-detect browser language
     function getInitialLanguage() {
       try {
-        const browserLang = navigator.language || navigator.userLanguage;
-        if (browserLang && browserLang.startsWith('zh')) {
-          return 'zh';  // Auto-detect Chinese users
-        }
+        const saved = localStorage.getItem('lang');
+        if (saved === 'en' || saved === 'zh') return saved;
       } catch (e) {
-        console.warn('Failed to detect browser language:', e);
+        // Storage may be unavailable in a captive portal or private window.
       }
-      return 'en';  // Default to English
+      return /^zh/i.test(navigator.language || navigator.userLanguage) ? 'zh' : 'en';
     }
 
     // Get translation text with error handling
@@ -319,61 +327,41 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
       return keys;
     }
 
-    // Toggle language with animation
     function toggleLanguage() {
+      currentLang = currentLang === 'en' ? 'zh' : 'en';
       try {
-        const newLang = currentLang === 'en' ? 'zh' : 'en';
-        
-        // Add fade-out animation
-        document.body.style.transition = 'opacity 0.3s ease';
-        document.body.style.opacity = '0';
-        
-        setTimeout(() => {
-          currentLang = newLang;
-          localStorage.setItem('lang', currentLang);
-          
-          console.log('Language switched to:', currentLang);
-          
-          // Update UI texts
-          document.getElementById('lang-btn').textContent = currentLang === 'en' ? '中文' : 'English';
-          document.getElementById('restart-btn').textContent = t('restart');
-          document.getElementById('status-text').textContent = t('saved');
-          
-          // Refresh cards with new language
-          requestGet("/get", (req) => {
-            createCards(splitHeaders(req));
-            document.body.style.opacity = '1';
-          });
-        }, 300);
-      } catch (e) {
-        console.error('Error toggling language:', e);
-        // Fallback: direct switch without animation
-        currentLang = currentLang === 'en' ? 'zh' : 'en';
         localStorage.setItem('lang', currentLang);
-        location.reload();
+      } catch (e) {
+        // Keep the selection for this page even when persistence is blocked.
       }
+      applyLanguage();
     }
 
-    // Initialize language on page load
-    function initLanguage() {
-      try {
-        document.title = t('title');
-        document.getElementById('lang-btn').textContent = currentLang === 'en' ? '中文' : 'English';
-        document.getElementById('restart-btn').textContent = t('restart');
-        document.getElementById('status-text').textContent = t('saved');
-        
-        // Save initial language preference
-        if (!localStorage.getItem('lang')) {
-          localStorage.setItem('lang', currentLang);
-          console.log('Initial language set to:', currentLang, '(auto-detected)');
-        }
-        
-        // Validate translations in development mode
-        if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-          validateTranslations();
-        }
-      } catch (e) {
-        console.error('Error initializing language:', e);
+    function applyLanguage() {
+      document.documentElement.lang = currentLang;
+      document.title = t('title');
+      document.getElementById('lang-btn').textContent = currentLang === 'en' ? '中文' : 'English';
+      document.getElementById('restart-btn').textContent = t('restart');
+      document.getElementById('status-text').textContent = t(statusKey);
+
+      // Translate in place so offline switches never replace edited controls.
+      const reading = document.getElementById('ldrPinRead');
+      document.querySelectorAll('[data-property]').forEach(card => {
+        const key = card.dataset.property;
+        document.getElementById('title-' + key).textContent = t(key + '.title');
+        document.getElementById('description-' + key).innerHTML = t(key + '.description');
+        document.getElementById('cardButton-' + key).textContent = t(key + '.save');
+        const label = card.querySelector('label');
+        if (label) label.textContent = ' ' + t('yep');
+        const text = card.querySelector('input[type=text]');
+        if (text) text.placeholder = t(key + '.title');
+      });
+      if (reading) document.getElementById('ldrPinRead').textContent = reading.textContent;
+      const bright = document.getElementById('bright');
+      if (bright) {
+        document.getElementById('rangevalue').value = bright.value;
+        document.getElementById('autoBrightMin').placeholder = t('min');
+        document.getElementById('autoBrightMax').placeholder = t('max');
       }
     }
 
@@ -386,217 +374,182 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
     });
 
 
-        function createCards(settings) {
-      console.log('Creating cards with settings:', settings);
+    function createCards(settings) {
       const cards = [
         {
-          title: t('displayBright.title'),
-          description: t('displayBright.description').replace('{{value}}', settings.displaybright),
-          formInput: "<input class='w3-input w3-border' type='range' min='0' max='255' value='" + settings.displaybright + "' class='slider' id='bright' oninput='rangevalue.value=value'>",
+          formInput: "<input class='w3-input w3-border slider' type='range' min='0' max='255' data-setting='displaybright' id='bright' oninput='rangevalue.value=value'>",
           icon: "fa-adjust",
           save: "updatePreference('displayBright', bright.value)",
           property: "displayBright"
         },
         {
-          title: t('use24hFormat.title'),
-          description: t('use24hFormat.description'),
-          formInput: "<input class='w3-check' type='checkbox' id='use24h' " + (settings.use24hformat == '1' ? "checked" : "") + "><label for='use24h'> " + t('yep') + "</label>",
+          formInput: "<input class='w3-check' type='checkbox' id='use24h' " + (settings.use24hformat == '1' ? "checked" : "") + "><label for='use24h'></label>",
           icon: "fa-clock-o",
           save: "updatePreference('use24hFormat', Number(use24h.checked))",
           property: "use24hFormat"
         },
         {
-          title: t('swapBlueGreen.title'),
-          description: t('swapBlueGreen.description'),
-          formInput: "<input class='w3-check' type='checkbox' id='swapBG' " + (settings.swapbluegreen == '1' ? "checked" : "") + "><label for='swapBG'> " + t('yep') + "</label>",
+          formInput: "<input class='w3-check' type='checkbox' id='swapBG' " + (settings.swapbluegreen == '1' ? "checked" : "") + "><label for='swapBG'></label>",
           icon: "fa-random",
           save: "updatePreference('swapBlueGreen', Number(swapBG.checked))",
           property: "swapBlueGreen"
         },
         {
-          title: t('swapBlueRed.title'),
-          description: t('swapBlueRed.description'),
-          formInput: "<input class='w3-check' type='checkbox' id='swapBR' " + (settings.swapbluered == '1' ? "checked" : "") + "><label for='swapBR'> " + t('yep') + "</label>",
+          formInput: "<input class='w3-check' type='checkbox' id='swapBR' " + (settings.swapbluered == '1' ? "checked" : "") + "><label for='swapBR'></label>",
           icon: "fa-random",
           save: "updatePreference('swapBlueRed', Number(swapBR.checked))",
           property: "swapBlueRed"
         },
         {
-          title: t('timeZone.title'),
-          description: t('timeZone.description'),
-          formInput: "<input id='tz' class='w3-input w3-light-grey' name='tz' type='text' placeholder='Timezone' value='" + settings.timezone + "'>",
+          formInput: "<input id='tz' class='w3-input w3-light-grey' name='tz' type='text' data-setting='timezone'>",
           icon: "fa-globe",
           save: "updatePreference('timeZone', tz.value)",
           property: "timeZone"
         },
         {
-          title: t('ntpServer.title'),
-          description: t('ntpServer.description'),
-          formInput: "<input id='ntp' class='w3-input w3-light-grey' name='ntp' type='text' placeholder='NTP Server' value='" + settings.ntpserver + "'>",
+          formInput: "<input id='ntp' class='w3-input w3-light-grey' name='ntp' type='text' data-setting='ntpserver'>",
           icon: "fa-server",
           save: "updatePreference('ntpServer', ntp.value)",
           property: "ntpServer"
         },
         {
-          title: t('autoBright.title'),
-          description: t('autoBright.description'),
-          formInput: "<input id='autoBrightMin' class='w3-input w3-light-grey w3-cell w3-margin-right' name='autoBrightMin' style='width:45%;' type='number' min='0' max='4095' placeholder='Min value' value='" + settings.autobrightmin + "'>" +
-                     "<input id='autoBrightMax' class='w3-input w3-light-grey w3-cell' name='autoBrightMax' style='width:45%;' type='number' min='0' max='4095' placeholder='Max value' value='" + settings.autobrightmax + "'>",
+          formInput: "<input id='autoBrightMin' class='w3-input w3-light-grey w3-cell w3-margin-right' name='autoBrightMin' style='width:45%;' type='number' min='0' max='4095' data-setting='autobrightmin'>" +
+                     "<input id='autoBrightMax' class='w3-input w3-light-grey w3-cell' name='autoBrightMax' style='width:45%;' type='number' min='0' max='4095' data-setting='autobrightmax'>",
           icon: "fa-sun-o",
           save: "updatePreference('autoBright', autoBrightMin.value.padStart(4, '0') + ',' + autoBrightMax.value.padStart(4, '0'))",
           property: "autoBright"
         },
         {
-          title: t('ldrPin.title'),
-          description: t('ldrPin.description'),
-          formInput: "<input id='ldrPin' class='w3-input w3-light-grey' name='ldrPin' type='number' min='0' max='39' value='" + settings.ldrpin + "'>",
+          formInput: "<input id='ldrPin' class='w3-input w3-light-grey' name='ldrPin' type='number' min='0' max='39' data-setting='ldrpin'>",
           icon: "fa-microchip",
           save: "updatePreference('ldrPin', ldrPin.value)",
           property: "ldrPin"
         },
         {
-          title: t('canvasFile.title'),
-          description: t('canvasFile.description'),
-          formInput: "<input id='descFile' class='w3-input w3-light-grey' name='descFile' type='text' placeholder='Description File' value='" + settings.canvasfile + "'>",
+          formInput: "<input id='descFile' class='w3-input w3-light-grey' name='descFile' type='text' data-setting='canvasfile'>",
           icon: "fa-file-image-o",
           save: "updatePreference('canvasFile', descFile.value)",
           property: "canvasFile",
           exclusive: "cw-cf-0x07"
         },
         {
-          title: t('canvasServer.title'),
-          description: t('canvasServer.description'),
-          formInput: "<input id='serverAddress' class='w3-input w3-light-grey' name='serverAddress' type='text' placeholder='Canvas Server' value='" + settings.canvasserver + "'>",
+          formInput: "<input id='serverAddress' class='w3-input w3-light-grey' name='serverAddress' type='text' data-setting='canvasserver'>",
           icon: "fa-server",
           save: "updatePreference('canvasServer', serverAddress.value)",
           property: "canvasServer",
           exclusive: "cw-cf-0x07"
         },
         {
-          title: t('manualPosix.title'),
-          description: t('manualPosix.description'),
-          formInput: "<input id='posixString' class='w3-input w3-light-grey' name='posixString' type='text' placeholder='Manual Posix String' value='" + settings.manualposix + "'>",
+          formInput: "<input id='posixString' class='w3-input w3-light-grey' name='posixString' type='text' data-setting='manualposix'>",
           icon: "fa-globe",
           save: "updatePreference('manualPosix', posixString.value)",
           property: "manualPosix"
         },
         {
-          title: t('displayRotation.title'),
-          description: t('displayRotation.description'),
           formInput: "<select name='rotation' id='rotation'><option value='0'" + (settings.displayrotation == 0 ? " selected='selected'" : "") + ">0</option><option value='1'" + (settings.displayrotation == 1 ? " selected='selected'" : "") + ">90</option><option value='2'" + (settings.displayrotation == 2 ? " selected='selected'" : "") + ">180</option><option value='3'" + (settings.displayrotation == 3 ? " selected='selected'" : "") + ">270</option></select>",
           icon: "fa-rotate-right",
           save: "updatePreference('displayRotation', rotation.value)",
           property: "displayRotation"
         },
         {
-          title: t('driver.title'),
-          description: t('driver.description'),
           formInput: "<select name='driver' id='driver'><option value='0'" + (settings.driver == 0 ? " selected='selected'" : "") + ">SHIFTREG</option><option value='1'" + (settings.driver == 1 ? " selected='selected'" : "") + ">FM6124</option><option value='2'" + (settings.driver == 2 ? " selected='selected'" : "") + ">FM6126A</option><option value='3'" + (settings.driver == 3 ? " selected='selected'" : "") + ">ICN2038S</option><option value='4'" + (settings.driver == 4 ? " selected='selected'" : "") + ">MBI5124</option><option value='5'" + (settings.driver == 5 ? " selected='selected'" : "") + ">DP3246</option></select>",
           icon: "fa-microchip",
           save: "updatePreference('driver', driver.value)",
           property: "driver"
         },
         {
-          title: t('i2cSpeed.title'),
-          description: t('i2cSpeed.description'),
           formInput: "<select name='speed' id='speed'><option value='8000000'" + (settings.i2cspeed == 8000000 ? " selected='selected'" : "") + ">HZ_8M</option><option value='16000000'" + (settings.i2cspeed == 16000000 ? " selected='selected'" : "") + ">HZ_16M</option><option value='20000000'" + (settings.i2cspeed == 20000000 ? " selected='selected'" : "") + ">HZ_20M</option></select>",
           save: "updatePreference('i2cSpeed', speed.value)",
           icon: "fa-microchip",
           property: "i2cSpeed"
         },
         {
-          title: t('ePin.title'),
-          description: t('ePin.description'),
-          formInput: "<input id='E_pin' class='w3-input w3-light-grey' name='E_pin' type='number' min='0' max='32' value='" + settings.e_pin + "'>",
+          formInput: "<input id='E_pin' class='w3-input w3-light-grey' name='E_pin' type='number' min='0' max='32' data-setting='e_pin'>",
           icon: "fa-microchip",
           save: "updatePreference('E_pin', E_pin.value)",
           property: "ePin"
         }
       ];
 
-      var base = document.querySelector('#base');
-      
-      // Clear old cards (keep base template)
-      var container = base.parentElement;
-      var oldCards = container.querySelectorAll('.w3-col[id$="-card"]');
-      oldCards.forEach(card => card.remove());
-      
+      const base = document.getElementById('base');
       cards.forEach(c => {
-
-        if (!c.hasOwnProperty('exclusive') || (c.hasOwnProperty('exclusive') && c.exclusive === settings.clockface_name)) {
-          var clone = base.cloneNode(true);
-          clone.id = c.property + "-card";
-          clone.removeAttribute("style");
-
-          Array.prototype.slice.call(clone.getElementsByTagName('*')).forEach(e => {
-            e.id = e.id + "-" + c.property;
-          });
-
-          base.before(clone);
-          document.getElementById("title-" + c.property).innerHTML = c.title
-          document.getElementById("description-" + c.property).innerHTML = c.description
-          document.getElementById("formInput-" + c.property).innerHTML = c.formInput
-          document.getElementById("icon-" + c.property).classList.add(c.icon);
-          document.getElementById("cardButton-" + c.property).setAttribute("onclick", c.save);
-          document.getElementById("cardButton-" + c.property).textContent = t(c.property + '.save');
+        if (c.exclusive && c.exclusive !== settings.clockface_name) return;
+        const clone = base.cloneNode(true);
+        clone.id = c.property + '-card';
+        clone.dataset.property = c.property;
+        clone.removeAttribute('style');
+        clone.querySelector('[id=formInput]').innerHTML = c.formInput;
+        clone.querySelector('[id=icon]').classList.add(c.icon);
+        clone.querySelector('[id=cardButton]').setAttribute('onclick', c.save);
+        clone.querySelectorAll('[data-setting]').forEach(input => {
+          input.value = settings[input.dataset.setting] || '';
+        });
+        for (const id of ['title', 'description', 'formInput', 'icon', 'cardButton']) {
+          clone.querySelector('#' + id).id += '-' + c.property;
         }
-      })
+        base.before(clone);
+      });
 
-      document.getElementById("ssid").innerHTML = "<i class='fa fa-wifi'></i> " + settings.wifissid
-      document.getElementById("fw-version").innerHTML = "<i class='fa fa-code-fork'></i> Firmware v" + settings.cw_fw_version
+      document.getElementById('ssid').append(' ' + (settings.wifissid || ''));
+      document.getElementById('fw-version').append(' Firmware v' + (settings.cw_fw_version || ''));
+      applyLanguage();
+    }
+
+    function showStatus(key, failed = false) {
+      statusKey = key;
+      const status = document.getElementById('status');
+      clearTimeout(statusTimer);
+      status.classList.toggle('w3-red', failed);
+      status.classList.toggle('w3-green', !failed);
+      document.getElementById('status-text').textContent = t(key);
+      status.style.display = 'block';
+      if (!failed) statusTimer = setTimeout(() => { status.style.display = 'none'; }, 2500);
     }
 
     function updatePreference(key, value) {
       const xhr = new XMLHttpRequest();
-      xhr.onreadystatechange = function () {
-        if (this.readyState == 4 && this.status >= 200 && this.status < 299) {
-          document.getElementById('status').style.display = 'block';
-          document.getElementById('status-text').textContent = t('saved');
-        }
-      };
       xhr.open('POST', '/set?' + key + '=' + value);
+      xhr.timeout = 10000;
+      xhr.onloadend = () => {
+        const ok = xhr.status >= 200 && xhr.status < 300;
+        showStatus(ok ? 'saved' : 'saveFailed', !ok);
+      };
       xhr.send();
-
-      setTimeout(() => {
-        document.getElementById('status').style.display = 'none';
-      }, 2000);
     }
 
     function splitHeaders(request) {
-      const headers = request.getAllResponseHeaders().trim().split(/[\r\n]+/);
-      const headerMap = {};
-      headers.forEach((line) => {
-        const parts = line.split(": ");
-        const header = parts.shift().substring(2);
-        const value = parts.join(": ");
-        headerMap[header] = value;
-      });
-      return headerMap;
+      const settings = Object.create(null);
+      for (const line of request.getAllResponseHeaders().split(/\r?\n/)) {
+        const colon = line.indexOf(':');
+        if (colon > 2 && /^x-/i.test(line)) {
+          settings[line.slice(2, colon).toLowerCase()] = line.slice(colon + 1).trim();
+        }
+      }
+      return settings;
     }
 
     function requestGet(path, cb) {
-      var xmlhttp = new XMLHttpRequest();
-      xmlhttp.onreadystatechange = function () {
-        if (this.readyState === 4 && (this.status === 200 || this.status === 204)) {
-          console.log('Request completed:', path, 'Status:', this.status);
-          cb(this);
-        } else if (this.readyState === 4) {
-          console.error('Request failed:', path, 'Status:', this.status);
-        }
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', path);
+      xhr.timeout = 10000;
+      xhr.onloadend = () => {
+        if (xhr.status === 200 || xhr.status === 204) cb(xhr);
+        else if (path === '/get') showStatus('loadFailed', true);
+        else document.getElementById('ldrPinRead').textContent = '—';
       };
-      xmlhttp.open("GET", path, true);
-      xmlhttp.send();
+      xhr.send();
     }
-    
+
     function readPin(pin) {
       requestGet("/read?pin=" + pin, (req) => {
         var headers = splitHeaders(req);
-        document.getElementById("ldrPinRead").innerHTML = headers.pin;  
+        document.getElementById("ldrPinRead").textContent = headers.pin;
       });  
     }
 
     function begin() {
-      initLanguage();
+      applyLanguage();
+      if (['localhost', '127.0.0.1'].includes(location.hostname)) validateTranslations();
       requestGet("/get", (req) => {
         createCards(splitHeaders(req));
       });
@@ -605,18 +558,14 @@ const char SETTINGS_PAGE[] PROGMEM = R""""(
     function restartDevice() {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/restart');
+      xhr.timeout = 10000;
+      xhr.onloadend = () => {
+        if (xhr.status < 200 || xhr.status >= 300) showStatus('restartFailed', true);
+      };
+      showStatus('restarting');
       xhr.send();
-      document.getElementById('status-text').textContent = t('saved');
-      document.getElementById('status').style.display = 'block';
-      setTimeout(() => {
-        document.getElementById('status').style.display = 'none';
-      }, 2000);
     }
 
-    //Local
-    //createCards({ "displayBright": 30, "swapBlueGreen": 1, "swapBlueRed": 0, "use24hFormat": 0, "timeZone": "Europe/Lisbon", "ntpServer": "pool.ntp.org", "wifiSsid": "test", "autoBrightMin":0, "autoBrightMax":800, "ldrPin":35, "driver":1, "i2cspeed":16000000, "e_pin":18, "cw_fw_version":"1.2.2", "clockface_name":"cw-cf-0x07", "canvasServer":"raw.githubusercontent.com", "canvasFile":"star-wars.json" });
-
-    //Embedded
     begin();
 
   </script>
