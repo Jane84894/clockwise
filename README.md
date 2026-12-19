@@ -104,20 +104,20 @@ This repository is the **Chinese-localized version** of [jnthas/clockwise](https
 | **语言自动检测 / Automatic language detection** | ❌ 不支持 / Not supported | ✅ 支持 / Supported |
 | **错误处理 / Error handling** | ⚠️ 基础 / Basic | ✅ 完善 / Improved |
 | **代码注释 / Code comments** | 混合 / Mixed | ✅ 统一英文 / Standardized in English |
-| **分支 / Branch** | `main` | `cn-version` |
+| **分支 / Branch** | `jnthas/clockwise:main` | `Jane84894/clockwise:main` |
 
 ### 🚀 快速体验 / Quick Start
 
 1. 编译并烧录中文版固件 / Build and flash the Chinese-version firmware.
-2. 连接设备 WiFi 热点 / Connect to the device's Wi-Fi hotspot.
-3. 访问 Web 设置页面（192.168.4.1）/ Open the web settings page at 192.168.4.1.
-4. 点击 🌐 按钮切换语言 / Click the 🌐 button to switch languages.
+2. 首次配网可连接 `Clockwise-Wifi` 热点，填写家庭 Wi-Fi 信息。 / For first-time setup, join the `Clockwise-Wifi` hotspot and enter your home Wi-Fi details.
+3. 回到同一局域网，访问 [clockwise.local](http://clockwise.local/) 或设备 IP。 / On the same LAN, open [clockwise.local](http://clockwise.local/) or the device IP.
+4. 点击顶部的语言按钮。 / Use the language button in the top bar.
 
 ---
 
 ## 📖 原版项目介绍 / About the Original Project
 
-![News GIF](https://github.com/jnthas/clockwise/raw/gh-pages/static/images/news.gif) **[Latest version 1.4.2 released! / 最新版本 1.4.2 已发布！](https://github.com/jnthas/clockwise/releases/tag/v1.4.2)** | [See full change log / 查看完整更新日志](https://github.com/jnthas/clockwise/blob/main/CHANGELOG.md#142---2024-04-21)
+![News GIF](https://github.com/jnthas/clockwise/raw/gh-pages/static/images/news.gif) **[Latest version 1.4.4 released! / 最新版本 1.4.4 已发布！](https://github.com/jnthas/clockwise/releases/tag/v1.4.4)** | [See full change log / 查看完整更新日志](https://github.com/jnthas/clockwise/blob/main/CHANGELOG.md#144---2026-10-05)
 
 ![Clockwise Logo](https://github.com/jnthas/clockwise/blob/gh-pages/static/images/clockwise_logo.png "Clockwise Logo")
 
@@ -182,23 +182,21 @@ To simplify assembly, you can also use the [**WiseShield-32 DIY PCB kit**](https
 **步骤 2：克隆仓库 / Step 2: Clone the repository**
 
 ```bash
-# 克隆中文版仓库
-# Clone the Chinese-version repository
-git clone -b cn-version https://github.com/Jane84894/clockwise.git
-cd clockwise/firmware
+git clone https://github.com/Jane84894/clockwise.git
+cd clockwise
+git submodule update --init firmware/clockfaces/
+# 在 macOS 或 Linux 下选择一个钟面 / Select one clockface on macOS or Linux
+ln -s ../clockfaces/cw-cf-0x01 firmware/lib/cw-cf-0x01
+cd firmware
 ```
 
 **步骤 3：编译并烧录 / Step 3: Build and flash**
 
 ```bash
-# 使用 PlatformIO 编译并烧录
-# Build and flash with PlatformIO
-pio run -t upload
-
-# 或者先编译，再烧录
-# Or build first, then flash
-pio run
-pio run -t upload
+export FW_NAME=Clockwise
+pio run -e esp32dev
+# 确认开发板和端口后再烧录 / Verify the board and port before uploading
+pio run -e esp32dev -t upload
 ```
 
 **步骤 4：监控串口输出（可选）/ Step 4: Monitor serial output (optional)**
@@ -213,30 +211,17 @@ pio device monitor --baud 115200
 
 ### 方法二：使用 ESP-IDF / Method 2: Using ESP-IDF
 
-**步骤 1：安装 ESP-IDF / Step 1: Install ESP-IDF**
+使用与 CI 一致的 ESP-IDF v4.4.4 环境。在新的仓库根目录执行以下命令，避免引入 PlatformIO 的钟面软链接。
+
+Use the ESP-IDF v4.4.4 environment used by CI. Run from a fresh repository root without a PlatformIO clockface symlink.
 
 ```bash
-# 访问 ESP-IDF 安装指南
-# Visit the ESP-IDF installation guide
-# https://docs.espressif.com/projects/esp-idf/en/latest/esp32/get-started/
-
-# 安装 ESP-IDF v4.4 或更高版本
-# Install ESP-IDF v4.4 or later
-```
-
-**步骤 2：配置项目 / Step 2: Configure the project**
-
-```bash
-# 进入固件目录
-# Change to the firmware directory
-cd firmware
-
-# 使用 menuconfig 配置项目
-# Configure the project with menuconfig
+git clone --recursive https://github.com/Jane84894/clockwise.git
+cd clockwise
 idf.py menuconfig
 ```
 
-**步骤 3：编译并烧录 / Step 3: Build and flash**
+**编译并烧录 / Build and flash**
 
 ```bash
 # 编译项目
@@ -256,7 +241,7 @@ idf.py -p /dev/cu.usbserial-XXXX flash
 idf.py -p COM3 flash
 ```
 
-**步骤 4：监控串口输出 / Step 4: Monitor serial output**
+**监控串口输出 / Monitor serial output**
 
 ```bash
 # 监控串口（波特率：115200）
@@ -268,29 +253,13 @@ idf.py -p /dev/ttyUSB0 monitor
 
 ### 方法三：使用 esptool.py（仅烧录已编译的固件）/ Method 3: Using esptool.py (for flashing prebuilt firmware only)
 
-**步骤 1：安装 esptool / Step 1: Install esptool**
+从本仓库的 [Releases](https://github.com/Jane84894/clockwise/releases) 下载并校验固件包。解压后在包含 `flash_args` 的目录执行以下命令，将串口替换为实际设备端口。使用包内的烧录参数，避免混用不同构建的地址和镜像。
+
+Download and verify the firmware archive from this fork’s [Releases](https://github.com/Jane84894/clockwise/releases). Extract it and run the following from the directory containing `flash_args`. Replace the port with your device port and keep the images and layout from the same build together.
 
 ```bash
-# 使用 pip 安装
-# Install with pip
-pip install esptool
-```
-
-**步骤 2：烧录固件 / Step 2: Flash the firmware**
-
-```bash
-# 进入固件目录
-# Change to the firmware directory
-cd firmware
-
-# 烧录固件（替换为你的串口和设备地址）
-# Flash the firmware (replace the port and device address with yours)
-esptool.py --port /dev/ttyUSB0 --baud 460800 \
-  --before default_reset --after hard_reset write_flash \
-  --flash_mode dio --flash_freq 40m --flash_size detect \
-  0x1000 build/bootloader/bootloader.bin \
-  0x8000 build/partition_table/partition-table.bin \
-  0x10000 build/clockwise.bin
+python -m pip install 'esptool>=4,<5'
+python -m esptool --chip esp32 --port /dev/ttyUSB0 write_flash @flash_args
 ```
 
 ---
@@ -299,29 +268,15 @@ esptool.py --port /dev/ttyUSB0 --baud 460800 \
 
 **固件烧录完成后 / After flashing the firmware:**
 
-1. **连接 WiFi 热点**
-   - 设备上电后，会创建 WiFi 热点：`Clockwise-XXXX`
-   - 使用手机或电脑连接此热点
-   - **Connect to the Wi-Fi hotspot:** When powered on, the device creates a `Clockwise-XXXX` Wi-Fi hotspot. Connect to it using a phone or computer.
-
-2. **打开 Web 设置页面**
-   - 浏览器访问：`192.168.4.1`
-   - 进入时钟配置界面
-   - **Open the web settings page:** Visit `192.168.4.1` in a browser to open the clock configuration interface.
-
-3. **配置网络和时间**
-   - 选择你的 WiFi 网络
-   - 输入 WiFi 密码
-   - 设置时区
-   - 保存配置
-   - **Configure the network and time:** Select your Wi-Fi network, enter its password, set the time zone, and save the configuration.
-
-4. **切换语言（中文版特色）**
-   - 在设置页面顶部，点击 🌐 语言切换按钮
-   - 选择 **中文** 或 **English**
-   - 语言偏好会自动保存
-   - 快捷键：Ctrl+L 快速切换
-   - **Switch languages (Chinese-version feature):** Click the 🌐 language button at the top of the settings page, choose **中文** or **English**, and your preference will be saved automatically. Press Ctrl+L to switch quickly.
+1. **首次配网 / Connect to Wi-Fi**
+   可使用 Improv 串口配网。若未连上网络，等待 `Clockwise-Wifi` 热点出现，连接后在配网页填写网络信息。
+   Use Improv over serial or wait for the `Clockwise-Wifi` hotspot and enter your network credentials in the captive portal.
+2. **打开设置页 / Open Settings**
+   配网成功后热点关闭。连接同一局域网，打开 [clockwise.local](http://clockwise.local/)。如果网络不支持 mDNS，使用串口日志或路由器中显示的设备 IP。
+   Once connected, the hotspot closes. Open [clockwise.local](http://clockwise.local/) from the same LAN or use the IP in the serial log or router if mDNS is unavailable.
+3. **配置并保存 / Configure and save**
+   设置时区和 NTP 服务器。固件会缓存解析出的 POSIX 时区，也可以手动填写 POSIX 规则。可调整亮度、自动调光、旋转角度、颜色顺序、驱动芯片、I2S 时钟和 E 引脚。Canvas 钟面另有主题设置。每项单独保存，完成后重启。
+   Set the time zone and NTP server. The clock caches resolved POSIX rules and accepts a manual override. Adjust brightness, automatic dimming, rotation, RGB order, shift driver, I2S clock and E pin as needed. Canvas has additional theme settings. Save each change and restart when finished.
 
 ---
 
@@ -355,16 +310,8 @@ The Chinese-version firmware adds language switching to the web settings interfa
 
 ### 编译中文版固件 / Build the Chinese-Version Firmware
 
-```bash
-# 确保使用 cn-version 分支
-# Make sure you are using the cn-version branch
-git clone -b cn-version https://github.com/Jane84894/clockwise.git
-cd clockwise/firmware
-
-# 编译并烧录
-# Build and flash
-pio run -t upload
-```
+使用上方的 PlatformIO 或 ESP-IDF 步骤。当前中文版已集成到 `main`。
+Follow the PlatformIO or ESP-IDF steps above. The current bilingual firmware is on `main`.
 
 ### 中文支持详情 / Chinese-Language Support Details
 
@@ -387,34 +334,9 @@ pio run -t upload
 
 | 分支 / Branch | 用途 / Purpose | 说明 / Description |
 |------|------|------|
-| `main` | 📖 文档 + 与上游同步 / Documentation + upstream sync | 默认分支，包含中文 README / Default branch; contains the Chinese README |
-| `cn-version` | 💻 中文版本代码 / Chinese-version code | 中文语言支持实现 / Implements Chinese-language support |
-| `gh-pages` | 🌐 项目官网 / Project website | 原作者维护 / Maintained by the original author |
-
-### 推荐开发流程 / Recommended Development Workflow
-
-```bash
-# 1. 克隆中文版仓库
-# 1. Clone the Chinese-version repository
-git clone -b cn-version https://github.com/Jane84894/clockwise.git
-cd clockwise
-
-# 2. 开发你的修改
-# 2. Make your changes
-# 在 firmware 目录下进行修改
-# Make changes in the firmware directory
-
-# 3. 编译测试
-# 3. Build and test
-cd firmware
-pio run
-
-# 4. 提交你的贡献
-# 4. Commit your contribution
-git add .
-git commit -m "feat: 你的修改说明"
-git push origin cn-version
-```
+| `main` | 中文固件与上游同步 / Bilingual firmware and upstream sync | 默认分支 / Default branch |
+| `cn-version` | 早期中文版 / Earlier Chinese version | 历史分支 / Historical branch |
+| `gh-pages` | 项目官网 / Project website | 原作者维护 / Maintained upstream |
 
 ### 贡献代码 / Contributing
 
